@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The package version in `pyproject.toml` (and `uv.lock`) now matches the
+  release line, 13.1.0, instead of the placeholder `0` (a2047).
+
 ### Removed
 - The `linux-mcp-server` checks: the NRPE command `check_linux_mcp_server`,
   the `Linux MCP Server` service definition, and its config-sources mapping.
