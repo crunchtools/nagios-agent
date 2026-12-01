@@ -22,6 +22,10 @@ All notable changes to this project are documented here. The format follows
   `quay.io/crunchtools/newsletter:latest`, because the baseline keys on the exact
   ref and the old pairs would otherwise make the same backlog page as new.
 
+### Fixed
+
+- `.sdlc/bin/sdlc` is sdlc's current bootstrap again: cosign comes from Red Hat's hardened image on registry.access.redhat.com, never ghcr.io (a2130).
+
 ## [13.1.0] - 2026-11-22
 
 ### Added
