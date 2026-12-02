@@ -2511,6 +2511,7 @@ sp_ts() { date -u -d "@$(( $(date +%s) - $1 ))" +%Y-%m-%dT%H:%M:%S.000000+00:00;
     echo "$(sp_ts 300) $SPSRC $SPSRC sshd INFO unrelated line"
     echo "$(sp_ts 200) $SPSRC $SPSRC gha-runner-vm ERR gha-runner-vmX job cap exceeded"
     printf 'no timestamp here: %s\n' "$SPS"
+    echo "$(date -u -d "@$(( $(date +%s) + 3600 ))" +%Y-%m-%dT%H:%M:%S.000000+00:00) $SPSRC $SPSRC gha-runner-vm ERR $SPS slot=8 job=future"
 } > "$SPROOT/$SPSRC/today.log"
 touch "$SPROOT/$SPSRC/today.log"
 # A settled, gzipped day whose mtime is outside the window is never read.

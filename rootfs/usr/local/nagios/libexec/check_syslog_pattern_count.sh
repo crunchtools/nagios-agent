@@ -49,7 +49,11 @@ unknown() { echo "SYSLOG COUNT UNKNOWN - $1"; exit 3; }
 DIR="$LOG_ROOT/$SOURCE"
 [ -d "$DIR" ] && [ -r "$DIR" ] && [ -x "$DIR" ] || unknown "$LABEL: no readable log directory for $SOURCE"
 
-SINCE=$(( $(date +%s) - WINDOW ))
+NOW=$(date +%s)
+SINCE=$(( NOW - WINDOW ))
+# A line dated more than SKEW seconds ahead of this clock is a wrong clock, not
+# an event, and must not hold the alert past its window.
+UNTIL=$(( NOW + ${SKEW:-300} ))
 # find -newermt @N: a file last written before the window opened cannot hold a
 # line from inside it. zcat -f reads plain and gzipped alike. grep runs first so
 # the per-line date parse below only sees real matches. The loop prints
@@ -67,7 +71,7 @@ RESULT=$(find "$DIR" -maxdepth 1 -type f \( -name '*.log' -o -name '*.log.gz' \)
                ts=${line%% *}
                [[ "$ts" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2} ]] || continue
                epoch=$(date -d "$ts" +%s 2>/dev/null) || continue
-               [ "$epoch" -ge "$SINCE" ] && printf '%s\t%s\n' "$epoch" "$line"
+               [ "$epoch" -ge "$SINCE" ] && [ "$epoch" -le "$UNTIL" ] && printf '%s\t%s\n' "$epoch" "$line"
            done \
          | awk -F'\t' '{ n++; if ($1 >= max) { max = $1; last = $2 } }
                        END { printf "%d\t%s\n", n, last }')
