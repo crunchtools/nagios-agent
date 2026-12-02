@@ -348,6 +348,12 @@ classification = "by_design"
 
 [[exceptions]]
 check = "random_scripts"
+path = "rootfs/usr/local/nagios/libexec/check_syslog_pattern_count.sh"
+justification = "NRPE plugin; must live at the libexec path the daemon executes it from. rootfs/ mirrors the image layout, so relocating it would break this check on the host."
+classification = "by_design"
+
+[[exceptions]]
+check = "random_scripts"
 path = "rootfs/usr/local/nagios/libexec/check_unit_drift.sh"
 justification = "NRPE plugin; must live at the libexec path the daemon executes it from. rootfs/ mirrors the image layout, so relocating it would break this check on the host."
 classification = "by_design"
@@ -589,3 +595,9 @@ check = "random_scripts"
 path = "rootfs/usr/local/nagios/libexec/check_container_log_count.sh"
 justification = "NRPE plugin; must live at the libexec path the daemon executes it from. rootfs/ mirrors the image layout, so relocating it would break this check on the host."
 classification = "by_design"
+
+[[exceptions]]
+check = "CH001-absolute_paths"
+path = "gatehouse-findings.toml"
+classification = "by_design"
+justification = "Each finding's evidence is quoted verbatim from the diff so gatehouse can match it; a judged line from deploy/ or rootfs/ carries that file's absolute libexec path, and rewording it would unmatch the finding."
