@@ -55,10 +55,13 @@ SINCE=$(( $(date +%s) - WINDOW ))
 # the per-line date parse below only sees real matches. The loop prints
 # "epoch<TAB>line" for in-window matches; awk keeps the count and the newest, so
 # nothing accumulates. -a: a stray binary byte must not turn grep's output into
-# "Binary file matches".
+# "Binary file matches". A file find or zcat could not read is UNKNOWN, not a
+# zero: their stderr goes to ERR and any line there fails the check.
+ERR=$(mktemp) || unknown "$LABEL: cannot create a temporary file"
+trap 'rm -f "$ERR"' EXIT
 RESULT=$(find "$DIR" -maxdepth 1 -type f \( -name '*.log' -o -name '*.log.gz' \) \
-             -newermt "@$SINCE" -print0 2>/dev/null \
-         | xargs -0 -r zcat -f -- 2>/dev/null \
+             -newermt "@$SINCE" -print0 2>>"$ERR" \
+         | xargs -0 -r zcat -f -- 2>>"$ERR" \
          | grep -aF -- "$STRING" \
          | while IFS= read -r line; do
                ts=${line%% *}
@@ -68,6 +71,7 @@ RESULT=$(find "$DIR" -maxdepth 1 -type f \( -name '*.log' -o -name '*.log.gz' \)
            done \
          | awk -F'\t' '{ n++; if ($1 >= max) { max = $1; last = $2 } }
                        END { printf "%d\t%s\n", n, last }')
+[ -s "$ERR" ] && unknown "$LABEL: cannot read $SOURCE's logs: $(head -c 200 "$ERR" | tr -cd '[:print:]')"
 COUNT=${RESULT%%$'\t'*}
 NEWEST=${RESULT#*$'\t'}
 [[ "$COUNT" =~ ^[0-9]+$ ]] || unknown "$LABEL: no count"

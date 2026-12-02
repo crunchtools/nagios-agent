@@ -2529,6 +2529,9 @@ expect "count equal to crit is only WARNING" 1 "^SYSLOG COUNT WARNING" no -- "$S
 expect "string is matched literally, not as a regex" 0 "^SYSLOG COUNT OK - x: 0 in" no -- "$SP" "$SPSRC" 21600 0 0 x 'job.cap exceeded'
 expect "a line with no timestamp is not counted" 0 "^SYSLOG COUNT OK - x: 0 in" no -- "$SP" "$SPSRC" 21600 0 0 x "no timestamp here"
 expect "a source with no files is OK with zero" 0 "^SYSLOG COUNT OK - jobs: 0 in" no -- "$SP" empty.example 21600 0 0 jobs "$SPS"
+seq 1 2000 | gzip | head -c 40 > "$SPROOT/$SPSRC/broken.log.gz"
+expect "a log that cannot be read is UNKNOWN, not zero" 3 "^SYSLOG COUNT UNKNOWN - jobs: cannot read $SPSRC's logs: " no -- "$SP" "$SPSRC" 21600 0 0 jobs "$SPS"
+rm -f "$SPROOT/$SPSRC/broken.log.gz"
 expect "missing source directory is UNKNOWN" 3 "^SYSLOG COUNT UNKNOWN - jobs: no readable log directory for nosuch.example" no -- "$SP" nosuch.example 21600 0 0 jobs "$SPS"
 expect "source with a slash rejected" 3 "UNKNOWN - invalid source name" no -- "$SP" "$SPSRC/../x" 21600 0 0 jobs "$SPS"
 expect "source .. rejected" 3 "UNKNOWN - invalid source name" no -- "$SP" .. 21600 0 0 jobs "$SPS"

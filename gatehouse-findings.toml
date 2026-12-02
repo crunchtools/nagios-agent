@@ -21,3 +21,11 @@ file = "pyproject.toml"
 evidence = "[tool.sdlc.ci.image-gate]\nkind = \"command\"\nimage = \"localhost/nagios-agent:sdlc\"\nargv = [\"bash\", \"tests/image/boot-check.sh\"]"
 status = "not-a-bug"
 reason = "sdlc 0.15's image job cannot gate the pushed digest with a command (crunchtools/sdlc#118, open); without this check the cutover would gate nothing. It runs on the image built from the same commit and Containerfile, and gating the digest itself returns when sdlc#118 lands."
+
+[[findings]]
+agent = "constitution"
+category = "constitution"
+file = "deploy/nagios-agent/nrpe-ctr.cfg"
+evidence = "# Exedore has no NRPE agent; its journal reaches the collector, so the gha-runner watchdog's marker is\n# read there. Any marker in the last 6h is CRITICAL and it clears itself 6h after the last kill (a2192).\ncommand[check_gha_runner_job_cap]=/usr/local/nagios/libexec/check_syslog_pattern_count.sh exedore.dc2.crunchtools.com 21600 0 0 \"runner jobs past the cap\" \"gha-runner-vm: job cap exceeded\""
+status = "not-a-bug"
+reason = "This repo is the deployed Nagios config: every existing service file already names exedore.dc2 and gloval.dc1 (cold-copy-freshness.cfg, openbao-remote.cfg, skills-sync.cfg), and the syslog source name is the host name. No new topology is disclosed."
