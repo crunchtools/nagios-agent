@@ -2497,6 +2497,54 @@ expect "missing label rejected" 3 "UNKNOWN - label and string are required" no -
 expect "missing string rejected" 3 "UNKNOWN - label and string are required" no -- "$LC" trentina 600 5 20 "L3 403s"
 expect "no args rejected" 3 "UNKNOWN" no -- "$LC"
 
+echo "=== check_syslog_pattern_count ==="
+SP="$LIBEXEC/check_syslog_pattern_count.sh"
+SPS="gha-runner-vm: job cap exceeded"
+SPSRC=exedore.dc2.crunchtools.com
+SPROOT=$(mktemp -d)
+mkdir -p "$SPROOT/$SPSRC" "$SPROOT/empty.example"
+sp_ts() { date -u -d "@$(( $(date +%s) - $1 ))" +%Y-%m-%dT%H:%M:%S.000000+00:00; }
+{
+    echo "$(sp_ts 90000) $SPSRC $SPSRC gha-runner-vm ERR $SPS slot=1 job=OLD"
+    echo "$(sp_ts 7200) $SPSRC $SPSRC gha-runner-vm ERR $SPS slot=2 job=older"
+    echo "$(sp_ts 600) $SPSRC $SPSRC gha-runner-vm ERR $SPS slot=3 job=newest"
+    echo "$(sp_ts 300) $SPSRC $SPSRC sshd INFO unrelated line"
+    echo "$(sp_ts 200) $SPSRC $SPSRC gha-runner-vm ERR gha-runner-vmX job cap exceeded"
+    printf 'no timestamp here: %s\n' "$SPS"
+} > "$SPROOT/$SPSRC/today.log"
+touch "$SPROOT/$SPSRC/today.log"
+# A settled, gzipped day whose mtime is outside the window is never read.
+echo "$(sp_ts 400) $SPSRC $SPSRC gha-runner-vm ERR $SPS slot=9 job=stale-file" | gzip > "$SPROOT/$SPSRC/old.log.gz"
+touch -d '3 days ago' "$SPROOT/$SPSRC/old.log.gz"
+# A gzipped file still inside the window is read.
+echo "$(sp_ts 100) $SPSRC $SPSRC gha-runner-vm ERR $SPS slot=4 job=gz-fresh" | gzip > "$SPROOT/$SPSRC/fresh.log.gz"
+export LOG_ROOT="$SPROOT"
+expect "3 in-window markers over crit is CRITICAL, newest named" 2 "^SYSLOG COUNT CRITICAL - jobs: 3 in 360m in $SPSRC \\(over 0\\); newest: .*slot=4 job=gz-fresh \\| lines=3;0;0;0" no -- "$SP" "$SPSRC" 21600 0 0 jobs "$SPS"
+expect "window excludes the older line and the stale file" 2 "^SYSLOG COUNT CRITICAL - jobs: 2 in 20m " no -- "$SP" "$SPSRC" 1200 0 0 jobs "$SPS"
+expect "narrow window with one marker names it" 2 "^SYSLOG COUNT CRITICAL - jobs: 1 in 3m in $SPSRC \\(over 0\\); newest: .*slot=4" no -- "$SP" "$SPSRC" 150 0 0 jobs "$SPS"
+expect "no marker in the window is OK with zero and no newest" 0 "^SYSLOG COUNT OK - jobs: 0 in 1m in $SPSRC \\| lines=0;0;0;0" no -- "$SP" "$SPSRC" 60 0 0 jobs "$SPS"
+expect "count between warn and crit is WARNING" 1 "^SYSLOG COUNT WARNING - jobs: 3 in 360m in $SPSRC \\(over 2\\)" no -- "$SP" "$SPSRC" 21600 2 5 jobs "$SPS"
+expect "count equal to warn is OK" 0 "^SYSLOG COUNT OK - jobs: 3 in 360m" no -- "$SP" "$SPSRC" 21600 3 5 jobs "$SPS"
+expect "count equal to crit is only WARNING" 1 "^SYSLOG COUNT WARNING" no -- "$SP" "$SPSRC" 21600 1 3 jobs "$SPS"
+expect "string is matched literally, not as a regex" 0 "^SYSLOG COUNT OK - x: 0 in" no -- "$SP" "$SPSRC" 21600 0 0 x 'job.cap exceeded'
+expect "a line with no timestamp is not counted" 0 "^SYSLOG COUNT OK - x: 0 in" no -- "$SP" "$SPSRC" 21600 0 0 x "no timestamp here"
+expect "a source with no files is OK with zero" 0 "^SYSLOG COUNT OK - jobs: 0 in" no -- "$SP" empty.example 21600 0 0 jobs "$SPS"
+expect "missing source directory is UNKNOWN" 3 "^SYSLOG COUNT UNKNOWN - jobs: no readable log directory for nosuch.example" no -- "$SP" nosuch.example 21600 0 0 jobs "$SPS"
+expect "source with a slash rejected" 3 "UNKNOWN - invalid source name" no -- "$SP" "$SPSRC/../x" 21600 0 0 jobs "$SPS"
+expect "source .. rejected" 3 "UNKNOWN - invalid source name" no -- "$SP" .. 21600 0 0 jobs "$SPS"
+expect "source with embedded .. rejected" 3 "UNKNOWN - invalid source name" no -- "$SP" a..b 21600 0 0 jobs "$SPS"
+expect "empty source rejected" 3 "UNKNOWN - invalid source name" no -- "$SP" "" 21600 0 0 jobs "$SPS"
+expect "zero window rejected" 3 "UNKNOWN - window, warn and crit must be whole numbers" no -- "$SP" "$SPSRC" 0 0 0 jobs "$SPS"
+expect "non-numeric warn rejected" 3 "UNKNOWN - window, warn and crit must be whole numbers" no -- "$SP" "$SPSRC" 21600 x 0 jobs "$SPS"
+expect "warn above crit rejected" 3 "UNKNOWN - warning threshold above critical" no -- "$SP" "$SPSRC" 21600 5 2 jobs "$SPS"
+expect "missing label rejected" 3 "UNKNOWN - label and string are required" no -- "$SP" "$SPSRC" 21600 0 0 "" "$SPS"
+expect "missing string rejected" 3 "UNKNOWN - label and string are required" no -- "$SP" "$SPSRC" 21600 0 0 jobs
+expect "no args rejected" 3 "UNKNOWN" no -- "$SP"
+unset LOG_ROOT
+rm -rf "$SPROOT"
+ok_if "job cap check has an NRPE command" grep -q '^command\[check_gha_runner_job_cap\]=.*check_syslog_pattern_count\.sh exedore\.dc2\.crunchtools\.com 21600 0 0 .*gha-runner-vm: job cap exceeded"' "$HERE/../deploy/nagios-agent/nrpe-ctr.cfg"
+ok_if "job cap check has a Nagios service" grep -q 'check_nrpe_ctr!10.88.0.1!check_gha_runner_job_cap' "$HERE/../deploy/nagios/gha-runner-job-cap.cfg"
+
 # Every key probe has an NRPE command and a Nagios service, and vice versa.
 NRPE_CTR="$HERE/../deploy/nagios-agent/nrpe-ctr.cfg"
 OR_CFG="$HERE/../deploy/nagios/openrouter-keys.cfg"

@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `check_syslog_pattern_count.sh <source> <window> <warn> <crit> <label> <string>`, wired as `check_gha_runner_job_cap` and the `GHA Runner Job Cap` service: CRITICAL for 6 hours after a CI job on Exedore ran past the runner's cap (a2192).
+
 ### Fixed
 - The package version in `pyproject.toml` (and `uv.lock`) now matches the
   release line, 13.1.0, instead of the placeholder `0` (a2047).

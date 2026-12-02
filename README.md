@@ -44,7 +44,8 @@ daemon is the sole witness to its own death.
    `check_systemd_units.sh`, `check_tcp_local.sh`. A FUSE mount that is
    mounted and still answers a listing (`check_fuse_mount.sh`), a SQLite
    index that is not empty (`check_sqlite_rows.sh`), and mcp-trove's last
-   nightly index run, from its JSON summary (`check_trove_run.sh`).
+   nightly index run, from its JSON summary (`check_trove_run.sh`). A marker line in one
+   source's central syslog (Exedore's CI job cap), `check_syslog_pattern_count.sh`.
 6. **Backup freshness** — the weekly pCloud dumps by age and size floor
    (`check_backup_freshness.sh`), the personal pCloud rotations by the markers
    `crunchtools/pbs` writes after each sync
