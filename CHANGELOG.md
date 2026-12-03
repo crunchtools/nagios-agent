@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows
   The server was decommissioned on gloval; it was never used.
 
 ### Changed
+- ci.yml's `gate` job gains `id-token: write`, so sdlc's scott-rules check can ask the Ashigaru Desk whether Scott approved a fenced rule change (a2271).
 - `registry-images.conf` and `cve-baseline.conf` follow two image renames:
   `kill-the-newsletter` is now `newsletter` and `mundo-de-palabras` is now
   `spanish` (a1401). The newsletter's accepted CVE pairs move to
