@@ -1,17 +1,10 @@
 FROM registry.access.redhat.com/ubi10/ubi-minimal
 
-# Register with RHSM, install, and unregister in ONE layer with a trap so
-# unregister+clean run even if an install fails (constitution II). Nothing is
-# committed to a layer, so no RHSM consumer leaks as a ghost host in inventory.
-RUN --mount=type=secret,id=activation_key \
-    --mount=type=secret,id=org_id <<'EOF'
+# Every package below comes from the UBI repos or EPEL, so the build needs no
+# RHSM entitlement. ubi-minimal ships no subscription-manager either: a register
+# step here exits 127 the moment the fleet's RHSM secrets reach the build.
+RUN <<'EOF'
 set -euo pipefail
-if [ -s /run/secrets/activation_key ] && [ -s /run/secrets/org_id ]; then
-    subscription-manager register \
-        --activationkey="$(cat /run/secrets/activation_key)" \
-        --org="$(cat /run/secrets/org_id)"
-    trap 'subscription-manager unregister || true; subscription-manager clean || true' EXIT
-fi
 # EPEL repo RPM (microdnf can't install from URLs, use rpm directly)
 curl -sLo /tmp/epel.rpm https://dl.fedoraproject.org/pub/epel/epel-release-latest-10.noarch.rpm
 rpm -ivh /tmp/epel.rpm && rm -f /tmp/epel.rpm
