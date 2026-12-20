@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [14.0.1] - 2026-12-20
+
+### Fixed
+
+- The image builds again: the build no longer tries to register with Red Hat Subscription Management, which ubi-minimal has no tool for and no package here needs.
+
 ## [14.0.0] - 2026-12-20
 
 A major release, renumbered from the untagged 13.2.0: it removes checks a host config
