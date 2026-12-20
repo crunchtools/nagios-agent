@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [14.0.2] - 2026-12-20
+
+### Fixed
+
+- The Cloudflare status check now prints plain ASCII, so an incident title with accented place names such as Sao Paulo no longer crashes the Nagios status API, and the name still reads correctly with only the accents dropped.
+
 ## [14.0.1] - 2026-12-20
 
 ### Fixed
