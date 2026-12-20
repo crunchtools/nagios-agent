@@ -1746,7 +1746,7 @@ else
     SAO=$(cf_incident "Elevated errors in São Paulo — Zürich" minor "CDN/Cache")
     cf_ascii() { local out; out=$(cfg); ! LC_ALL=C grep -q '[^ -~]' <<< "$out"; }
     STUB_INC="{\"incidents\":[$SAO]}" \
-        expect "accented incident title still alerts" 1 "^WARNING - Cloudflare: Elevated errors in S.o Paulo -- Z.rich" no -- cfg
+        expect "accented incident title alerts, transliterated" 1 "^WARNING - Cloudflare: Elevated errors in Sao Paulo -- Zurich \\[" no -- cfg
     STUB_INC="{\"incidents\":[$SAO]}" ok_if "accented incident title comes out ASCII" cf_ascii
     STUB_INC_RC=6 expect "status page unreachable on a first run is UNKNOWN" 3 "^UNKNOWN - Cannot reach Cloudflare status API \\(curl_exit_6" no -- cfg
     STUB_INC='<html>gateway</html>' expect "non-JSON status page is UNKNOWN, not OK" 3 "^UNKNOWN - Cannot reach Cloudflare status API" no -- cfg
