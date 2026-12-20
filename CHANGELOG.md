@@ -6,29 +6,36 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [13.2.0] - 2026-12-20
+
 ### Added
+
 - `check_syslog_pattern_count.sh <source> <window-secs> <warn> <crit> <label> <string>`, wired as `check_gha_runner_job_cap` and the `GHA Runner Job Cap` service: CRITICAL for 6 hours after a CI job on Exedore ran past the runner's cap (a2192).
-
-### Fixed
-- The package version in `pyproject.toml` (and `uv.lock`) now matches the
-  release line, 13.1.0, instead of the placeholder `0` (a2047).
-
-### Removed
-- The `linux-mcp-server` checks: the NRPE command `check_linux_mcp_server`,
-  the `Linux MCP Server` service definition, and its config-sources mapping.
-  The server was decommissioned on gloval; it was never used.
+- The Seat Fence check now ships here, judging the seat egress fence on dolza, exedore and breetai from the verdict each host pushes to pCloud. The skills-sync, OpenBao and seat-fence status markers are now read from pcloud:Backups/Monitoring, with a best-effort fallback to the old pcloud:Monitoring folder so a host whose writer has not moved yet is still seen.
 
 ### Changed
+
 - ci.yml's `gate` job gains `id-token: write`, so sdlc's scott-rules check can ask the Ashigaru Desk whether Scott approved a fenced rule change (a2271).
 - `registry-images.conf` and `cve-baseline.conf` follow two image renames:
   `kill-the-newsletter` is now `newsletter` and `mundo-de-palabras` is now
   `spanish` (a1401). The newsletter's accepted CVE pairs move to
   `quay.io/crunchtools/newsletter:latest`, because the baseline keys on the exact
   ref and the old pairs would otherwise make the same backlog page as new.
+- The reference CVE baseline now accepts the known zip library advisory inside the postiz image, matching what production already runs.
+
+### Removed
+
+- The `linux-mcp-server` checks: the NRPE command `check_linux_mcp_server`,
+  the `Linux MCP Server` service definition, and its config-sources mapping.
+  The server was decommissioned on gloval; it was never used.
+- The reference copies of the CVE baseline and the registry image list no longer carry the retired transcriptor service, so they match what production runs.
 
 ### Fixed
 
+- The package version in `pyproject.toml` (and `uv.lock`) now matches the
+  release line, 13.1.0, instead of the placeholder `0` (a2047).
 - `.sdlc/bin/sdlc` is sdlc's current bootstrap again: cosign comes from Red Hat's hardened image on registry.access.redhat.com, never ghcr.io (a2130).
+- The reference copies of the container NRPE commands and the OpenRouter key checks no longer carry the retired Gatehouse key check, so they match what production runs.
 
 ## [13.1.0] - 2026-11-22
 
