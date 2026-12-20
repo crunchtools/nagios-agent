@@ -241,8 +241,18 @@ RSTUBS="$(mktemp -d)"
 cat > "$RSTUBS/rclone" <<'STUB'
 #!/bin/bash
 [ -n "${STUB_SLOW:-}" ] && exec sleep 30
-printf '%s' "${STUB_MARKERS:-}"
-exit "${STUB_RCLONE_RC:-0}"
+# The last argument is the remote path. The a2615 collectors read the new
+# Backups/Monitoring path first and fall back to the old Monitoring folder; a
+# test answers the old folder separately via STUB_MARKERS_OLD (default empty,
+# so an unanswered old path reads as "folder gone", the normal post-migration
+# state) and STUB_RCLONE_RC_OLD. Backups/* -- the new Monitoring path and the
+# backup folders alike -- keeps answering STUB_MARKERS, unchanged.
+remote="${@: -1}"
+case "$remote" in
+    *Backups/*)    printf '%s' "${STUB_MARKERS:-}";     exit "${STUB_RCLONE_RC:-0}" ;;
+    *Monitoring/*) printf '%s' "${STUB_MARKERS_OLD:-}"; exit "${STUB_RCLONE_RC_OLD:-0}" ;;
+    *)             printf '%s' "${STUB_MARKERS:-}";     exit "${STUB_RCLONE_RC:-0}" ;;
+esac
 STUB
 chmod +x "$RSTUBS/rclone"
 pcol() { RCLONE="$RSTUBS/rclone" CONF=/dev/null "$COL" personal; }
@@ -401,6 +411,19 @@ STUB_MARKERS="$(seat exedore max1 current 0; seat exedore max2 current 0 | sed '
     expect "a number too long to be a time is unreadable" 1 "max2: unreadable marker" any -- sk exedore
 STUB_MARKERS="$(ex_ok; echo 'SKILLSSYNC host=exedore seat=max2 state=current; rm -rf /')" \
     expect "a marker line that is not plain key=value is dropped" 0 "^SKILLS SYNC OK - exedore: 2/2" any -- sk exedore
+# --- path move + old-folder fallback (a2615) ---
+# The collector reads pcloud:Backups/Monitoring first (the rclone stub answers
+# it from STUB_MARKERS) and falls back to the old pcloud:Monitoring folder
+# (STUB_MARKERS_OLD). New-path lines are written first, so the plugin's grep
+# -m1 per seat takes the new path.
+STUB_MARKERS="$(ex_ok)" STUB_MARKERS_OLD="" \
+    expect "the new Backups/Monitoring path is read" 0 "^SKILLS SYNC OK - exedore: 2/2 seats current" any -- sk exedore
+STUB_MARKERS="" STUB_MARKERS_OLD="$(ex_ok)" \
+    expect "a marker only at the old path is still found (fallback)" 0 "^SKILLS SYNC OK - exedore: 2/2 seats current" any -- sk exedore
+STUB_MARKERS="$(ex_ok)" STUB_MARKERS_OLD="$(seat exedore max1 diverged 99999; seat exedore max2 diverged 99999)" \
+    expect "the new path wins when both carry a marker for a seat" 0 "^SKILLS SYNC OK - exedore: 2/2 seats current" any -- sk exedore
+STUB_MARKERS="$(ex_ok)" STUB_MARKERS_OLD="" STUB_RCLONE_RC_OLD=3 \
+    expect "the old folder being gone does not fail the read" 0 "^SKILLS SYNC OK - exedore: 2/2 seats current .*problems=0" any -- sk exedore
 STUB_MARKERS="" STUB_RCLONE_RC=3 expect "pCloud unreadable with nothing earlier is UNKNOWN" 3 "^SKILLS SYNC UNKNOWN - cannot read markers .*rclone exit 3" any -- sk exedore
 rm -f "$SSTAT"; STUB_MARKERS="$(ex_ok)" skcol; STUB_MARKERS="" STUB_RCLONE_RC=1 skcol
 expect "a failed read keeps the last markers" 0 "^SKILLS SYNC OK - exedore: 2/2" no -- env SEATS="$SCONF" EXEC="$KSTUBS/exec" COLLECT=/collector "$SK" exedore
@@ -419,7 +442,7 @@ rm -f "$SCONF" "$SSTAT"
 
 echo "=== check_openbao_remote ==="
 # Markers from crunchtools/openbao deploy/exedore/openbao-health-push, copied
-# to pcloud:Monitoring/OpenBao (a259), read with the same rclone stub.
+# to pcloud:Backups/Monitoring/OpenBao (a259), read with the same rclone stub.
 OCOL="$LIBEXEC/openbao-remote-collect.sh"
 OB="$LIBEXEC/check_openbao_remote.sh"
 OSTAT="$BSTATE/openbao-remote.status"
@@ -475,6 +498,15 @@ STUB_MARKERS="OPENBAOHEALTH host=exedore written=oops http=200 initialized=true 
     expect "an unreadable marker is critical" 2 "^OPENBAO REMOTE CRITICAL - exedore: unreadable marker" any -- ob exedore
 STUB_MARKERS="$(bao exedore 200 true false 3600; echo 'OPENBAOHEALTH host=exedore http=200; rm -rf /')" \
     expect "a marker line that is not plain key=value is dropped" 0 "^OPENBAO REMOTE OK - exedore" any -- ob exedore
+# --- path move + old-folder fallback (a2615) ---
+STUB_MARKERS="$(bao exedore 200 true false 3600)" STUB_MARKERS_OLD="" \
+    expect "the new Backups/Monitoring path is read" 0 "^OPENBAO REMOTE OK - exedore" any -- ob exedore
+STUB_MARKERS="" STUB_MARKERS_OLD="$(bao exedore 200 true false 3600)" \
+    expect "a marker only at the old path is still found (fallback)" 0 "^OPENBAO REMOTE OK - exedore" any -- ob exedore
+STUB_MARKERS="$(bao exedore 200 true false 3600)" STUB_MARKERS_OLD="$(bao exedore 503 true true 3600)" \
+    expect "the new path wins when both carry a marker" 0 "^OPENBAO REMOTE OK - exedore" any -- ob exedore
+STUB_MARKERS="$(bao exedore 200 true false 3600)" STUB_MARKERS_OLD="" STUB_RCLONE_RC_OLD=3 \
+    expect "the old folder being gone does not fail the read" 0 "^OPENBAO REMOTE OK - exedore: .*problems=0" any -- ob exedore
 STUB_MARKERS="" STUB_RCLONE_RC=3 expect "pCloud unreadable with nothing earlier is UNKNOWN" 3 "^OPENBAO REMOTE UNKNOWN - cannot read markers .*rclone exit 3" any -- ob exedore
 rm -f "$OSTAT"; STUB_MARKERS="$(bao exedore 200 true false 3600)" ocol; STUB_MARKERS="" STUB_RCLONE_RC=1 ocol
 expect "a failed read keeps the last markers" 0 "^OPENBAO REMOTE OK - exedore" no -- env EXEC="$KSTUBS/exec" COLLECT=/collector "$OB" exedore
@@ -487,6 +519,69 @@ ok_if "the shipped NRPE command and service agree" bash -c '
     grep -q "^command\[check_openbao_remote_exedore\]=.*check_openbao_remote.sh exedore\$" "$1/deploy/nagios-agent/nrpe-host.cfg" &&
     grep -q "check_nrpe_command!10.88.0.1!check_openbao_remote_exedore\$" "$1/deploy/nagios/openbao-remote.cfg"' _ "$HERE/.."
 rm -f "$OSTAT"
+
+echo "=== check_seat_fence ==="
+# Markers from each host's seat-fence-push timer (a1038), copied to
+# pcloud:Backups/Monitoring/SeatFence, read with the same rclone stub.
+FCOL="$LIBEXEC/seat-fence-collect.sh"
+FK="$LIBEXEC/check_seat_fence.sh"
+FSTAT="$BSTATE/seat-fence.status"
+fcol() { RCLONE="$RSTUBS/rclone" CONF=/dev/null "$FCOL" 2>/dev/null; }
+sf() { rm -f "$FSTAT"; fcol; chk "$FK" "$@"; }
+# fence <host> <rc 0-3> <state> [written age s]
+fence() {
+    local now; now=$(date +%s)
+    echo "SEATFENCE host=$1 written=$((now - ${4:-60})) rc=$2 state=$3"
+}
+STUB_MARKERS="$(fence exedore 0 ok)" \
+    expect "fence loaded and current is OK" 0 "^SEAT FENCE OK - exedore: fence loaded and current" no -- sf exedore
+STUB_MARKERS="$(fence dolza 0 ok)" \
+    expect "dolza's fence current is OK" 0 "^SEAT FENCE OK - dolza: fence loaded and current" any -- sf dolza
+STUB_MARKERS="$(fence exedore 2 table-missing)" \
+    expect "a seat unfenced is CRITICAL" 2 "^SEAT FENCE CRITICAL - exedore: a seat runs WITHOUT seat_fence" any -- sf exedore
+STUB_MARKERS="$(fence exedore 1 unproxied)" \
+    expect "a seat without HTTPS_PROXY is WARNING" 1 "^SEAT FENCE WARNING - exedore: a seat runs without HTTPS_PROXY" any -- sf exedore
+STUB_MARKERS="$(fence exedore 0 ok 1000)" \
+    expect "a marker past WARN_AGE warns" 1 "^SEAT FENCE WARNING - exedore: last report .* ago" any -- sf exedore
+STUB_MARKERS="$(fence exedore 0 ok 4000)" \
+    expect "a marker past CRIT_AGE is CRITICAL on a server" 2 "^SEAT FENCE CRITICAL - exedore: last report .* ago" any -- sf exedore
+STUB_MARKERS="$(fence breetai 0 ok 4000)" \
+    expect "an old marker on breetai is only WARNING (the laptop is off)" 1 "^SEAT FENCE WARNING - breetai: last report .* ago" any -- sf breetai
+STUB_MARKERS="$(fence breetai 2 table-missing)" \
+    expect "a seat breetai reports unfenced is still CRITICAL" 2 "^SEAT FENCE CRITICAL - breetai: a seat runs WITHOUT seat_fence" any -- sf breetai
+STUB_MARKERS="$(fence dolza 0 ok)" \
+    expect "another host's marker does not count" 2 "^SEAT FENCE CRITICAL - exedore: no marker" any -- sf exedore
+STUB_MARKERS="" \
+    expect "no marker for a server is CRITICAL" 2 "^SEAT FENCE CRITICAL - exedore: no marker" any -- sf exedore
+STUB_MARKERS="" \
+    expect "no marker for breetai is only WARNING" 1 "^SEAT FENCE WARNING - breetai: no marker" any -- sf breetai
+STUB_MARKERS="$(fence exedore 9 ok)" \
+    expect "an out-of-range rc is an unreadable marker" 2 "^SEAT FENCE CRITICAL - exedore: unreadable marker" any -- sf exedore
+STUB_MARKERS="$(fence exedore 0 ok; echo 'SEATFENCE host=exedore rc=0; rm -rf /')" \
+    expect "a marker line that is not plain key=value is dropped" 0 "^SEAT FENCE OK - exedore" any -- sf exedore
+# --- path move + old-folder fallback (a2615) ---
+STUB_MARKERS="$(fence exedore 0 ok)" STUB_MARKERS_OLD="" \
+    expect "the new Backups/Monitoring path is read" 0 "^SEAT FENCE OK - exedore" any -- sf exedore
+STUB_MARKERS="" STUB_MARKERS_OLD="$(fence breetai 0 ok)" \
+    expect "a marker only at the old path is still found (fallback)" 0 "^SEAT FENCE OK - breetai" any -- sf breetai
+STUB_MARKERS="$(fence exedore 0 ok)" STUB_MARKERS_OLD="$(fence exedore 2 table-missing)" \
+    expect "the new path wins when both carry a marker" 0 "^SEAT FENCE OK - exedore" any -- sf exedore
+STUB_MARKERS="$(fence exedore 0 ok)" STUB_MARKERS_OLD="" STUB_RCLONE_RC_OLD=3 \
+    expect "the old folder being gone does not fail the read" 0 "^SEAT FENCE OK - exedore" any -- sf exedore
+STUB_MARKERS="" STUB_RCLONE_RC=3 expect "pCloud unreadable with nothing earlier is UNKNOWN" 3 "^SEAT FENCE UNKNOWN - cannot read markers .*rclone exit 3" any -- sf exedore
+rm -f "$FSTAT"; STUB_MARKERS="$(fence exedore 0 ok)" fcol; STUB_MARKERS="" STUB_RCLONE_RC=1 fcol
+expect "a failed read keeps the last markers" 0 "^SEAT FENCE OK - exedore" no -- env EXEC="$KSTUBS/exec" COLLECT=/collector "$FK" exedore
+age_file "$FSTAT" 2000
+expect "markers pCloud gave over STALE ago are UNKNOWN" 3 "^SEAT FENCE UNKNOWN - collector stale" yes -- env EXEC="$KSTUBS/exec" COLLECT=/collector "$FK" exedore
+rm -f "$FSTAT"
+expect "missing status file starts the collector" 3 "^SEAT FENCE UNKNOWN - collector stale: no status file" yes -- env EXEC="$KSTUBS/exec" COLLECT=/collector "$FK" exedore
+expect "a bad host name is refused" 3 "usage" any -- "$FK" '../x'
+ok_if "every seat-fence host has an NRPE command and a service" bash -c '
+    for h in dolza breetai exedore; do
+        grep -q "^command\[check_seat_fence_$h\]=.*check_seat_fence.sh $h\$" "$1/deploy/nagios-agent/nrpe-host.cfg" || exit 1
+        grep -q "check_nrpe_command!10.88.0.1!check_seat_fence_$h\$" "$1/deploy/nagios/seat-fence.cfg" || exit 1
+    done' _ "$HERE/.."
+rm -f "$FSTAT"
 
 rm -rf "$RSTUBS"
 

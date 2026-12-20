@@ -5,7 +5,7 @@
 # agent, so check_openbao (which curls gloval's loopback) cannot see it. A timer
 # there, openbao-health-push (crunchtools/openbao deploy/exedore/), copies its
 # /v1/sys/health verdict and its newest raft snapshot's time to
-# pcloud:Monitoring/OpenBao/<host>; openbao-remote-collect.sh reads them here.
+# pcloud:Backups/Monitoring/OpenBao/<host>; openbao-remote-collect.sh reads them here.
 #
 # Usage: check_openbao_remote.sh <host>       one Nagios service per host
 #
@@ -68,7 +68,7 @@ if [ $((NOW - seen)) -ge "$STALE" ]; then
 fi
 line=$(grep -m1 -E "^OBHEALTH marker=OPENBAOHEALTH host=$HOST " <<< "$raw" | cut -d= -f2-)
 if [ "$rc" -ne 0 ] && [ -z "$line" ]; then
-    echo "OPENBAO REMOTE UNKNOWN - cannot read markers at pcloud:Monitoring/OpenBao (rclone exit $rc)"
+    echo "OPENBAO REMOTE UNKNOWN - cannot read markers at pcloud:Backups/Monitoring/OpenBao (rclone exit $rc)"
     exit 3
 fi
 perf="collected_age=${collected}s;;${STALE}"

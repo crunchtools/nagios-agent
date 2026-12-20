@@ -94,6 +94,7 @@ daemon is the sole witness to its own death.
    | `google-oauth-collect.sh` | OAuth refresh token | 2m / 10m |
    | `rotation-progress-collect.sh` | Backup rotation progress | 4m / 30m |
    | `skills-sync-collect.sh` | Skills sync dolza, exedore | 5m / 1h |
+   | `seat-fence-collect.sh` | Seat Fence dolza, breetai, exedore | 3m / 30m |
 8. **Configuration drift, three doors** — `/srv` against its own git
    (`check_git_drift.sh`), `/etc` against its `/srv` copy
    (`check_unit_drift.sh`), and a deployed config file against any OTHER git
@@ -113,7 +114,7 @@ daemon is the sole witness to its own death.
 10. **Seats' skills** — `check_skills_sync.sh <host>` says whether every
    seat on Dolza and Exedore runs current josui-skills (crunchtools/developer#42).
    Neither host has an agent, so the seats' sync markers come by pCloud
-   (`pcloud:Monitoring/SkillsSync`, copied by each host's `skills-sync-push`
+   (`pcloud:Backups/Monitoring/SkillsSync`, copied by each host's `skills-sync-push`
    timer), the route Cold Copy Freshness takes. One service per host, worst seat
    first: WARNING after 1h of HEAD differing from origin/main, CRITICAL after
    6h, and WARNING for a seat in `skills-sync.conf` whose marker is missing or
@@ -121,10 +122,24 @@ daemon is the sole witness to its own death.
 11. **Exedore's OpenBao** — `check_openbao_remote.sh <host>` is `check_openbao`
    for a host with no agent. Exedore's `openbao-health-push` timer
    (crunchtools/openbao) copies its `/v1/sys/health` verdict and newest raft
-   snapshot time to `pcloud:Monitoring/OpenBao`. Sealed, uninitialised or
+   snapshot time to `pcloud:Backups/Monitoring/OpenBao`. Sealed, uninitialised or
    unreachable is CRITICAL. A snapshot older than 26h is WARNING, and one older
    than 50h, or none at all, is CRITICAL. A marker older than 45m is WARNING,
    and one older than 6h, or none, is CRITICAL.
+12. **Seats' egress fence** — `check_seat_fence.sh <host>` says whether each
+   host's seat egress fence is loaded, current and verified (a1038). The fence
+   lives in each seat's own netns on Dolza and breetai, and in two host tables
+   on exedore, where only a local process can see it and none has an agent; a
+   `seat-fence-push` timer on each runs the host-side check every 5m and copies
+   its verdict to `pcloud:Backups/Monitoring/SeatFence`, read by
+   `seat-fence-collect.sh` here. One service per host. A seat unfenced, in a
+   pod, or sharing a namespace is CRITICAL; a missing or old marker is CRITICAL
+   on the servers (dolza, exedore) and only WARNING on breetai, the laptop that
+   is off for days.
+
+Status markers (10, 11, 12) read from `pcloud:Backups/Monitoring/<X>` and fall
+back to the old `pcloud:Monitoring/<X>` folder (a2615), so a host whose writer
+has not moved yet is still seen; the new path wins when both carry a marker.
 
 ## Quick start
 

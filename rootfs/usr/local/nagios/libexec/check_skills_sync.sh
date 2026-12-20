@@ -82,7 +82,7 @@ if [ $((NOW - seen)) -ge "$STALE" ]; then
 fi
 mine=$(grep -E "^SKSYNC marker=SKILLSSYNC host=$HOST seat=" <<< "$raw" | cut -d= -f2-)
 if [ "$rc" -ne 0 ] && [ -z "$mine" ]; then
-    echo "SKILLS SYNC UNKNOWN - cannot read markers at pcloud:Monitoring/SkillsSync (rclone exit $rc)"
+    echo "SKILLS SYNC UNKNOWN - cannot read markers at pcloud:Backups/Monitoring/SkillsSync (rclone exit $rc)"
     exit 3
 fi
 
