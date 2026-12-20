@@ -1741,6 +1741,13 @@ else
         expect "China Network stays OK even at major impact" 0 "^OK - No incidents affecting our components .*out of scope" no -- cfg
     STUB_INC="{\"incidents\":[$FEDRAMP,$CDN]}" \
         expect "an out-of-scope incident does not mask a real one" 1 "^WARNING - Cloudflare: Elevated cache errors .*1 unrelated" no -- cfg
+    # Non-ASCII plugin output aborts Nagios 4.5.9 statusjson.cgi, so accented
+    # incident titles must reach Nagios as ASCII.
+    SAO=$(cf_incident "Elevated errors in São Paulo — Zürich" minor "CDN/Cache")
+    cf_ascii() { local out; out=$(cfg); ! LC_ALL=C grep -q '[^ -~]' <<< "$out"; }
+    STUB_INC="{\"incidents\":[$SAO]}" \
+        expect "accented incident title still alerts" 1 "^WARNING - Cloudflare: Elevated errors in S.o Paulo -- Z.rich" no -- cfg
+    STUB_INC="{\"incidents\":[$SAO]}" ok_if "accented incident title comes out ASCII" cf_ascii
     STUB_INC_RC=6 expect "status page unreachable on a first run is UNKNOWN" 3 "^UNKNOWN - Cannot reach Cloudflare status API \\(curl_exit_6" no -- cfg
     STUB_INC='<html>gateway</html>' expect "non-JSON status page is UNKNOWN, not OK" 3 "^UNKNOWN - Cannot reach Cloudflare status API" no -- cfg
     STUB_INC="{\"incidents\":[$DNS]}" STUB_GQL="$(gql 1 0)" cfcol

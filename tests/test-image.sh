@@ -128,6 +128,9 @@ check "check_backup_freshness is UNKNOWN collector stale with no status file" \
 check "outside-API checks are UNKNOWN collector stale with no status file" \
     $RUNTIME run --rm --entrypoint sh "$IMAGE" -c \
     'cd /usr/local/nagios/libexec && printf "%s\n" "check_cloudflare_status.sh example.com" check_cloudflare_global.sh "check_quay_staleness.sh example/x 8 latest" check_registry_drift.sh | while read -r c; do ./$c | grep -q "UNKNOWN - collector stale" || { echo "not stale: $c"; exit 1; }; done'
+# check_cloudflare_global.sh pipes its output through iconv to keep it ASCII.
+check "iconv is installed" \
+    $RUNTIME run --rm --entrypoint sh "$IMAGE" -c 'command -v iconv'
 
 echo ""
 echo "=== Runtime tests ==="

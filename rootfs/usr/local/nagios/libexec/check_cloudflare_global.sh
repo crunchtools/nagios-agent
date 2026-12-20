@@ -84,6 +84,10 @@ EXCLUDED_SCOPES=${EXCLUDED_SCOPES:-'fedramp|fed ramp|china network'}
 # collector is started detached and the previous run's file is judged.
 # shellcheck source=collector-lib.sh
 . "$(dirname "$0")/collector-lib.sh" || { echo "UNKNOWN - cannot load collector-lib.sh"; exit 3; }
+# Nagios 4.5.9 statusjson.cgi aborts ("buffer overflow detected") on non-ASCII
+# plugin output, which breaks the whole servicelist API. Cloudflare incident
+# titles carry accented place names (Sao Paulo), so emit ASCII only.
+exec > >(iconv -c -f UTF-8 -t ASCII//TRANSLIT)
 STATUS=${STATUS:-$STATE_DIR/cloudflare.status}
 COLLECT=${COLLECT:-/usr/local/nagios/libexec/cloudflare-collect.sh}
 CONTAINER=${CONTAINER:-nagios-agent-ctr.crunchtools.com}
