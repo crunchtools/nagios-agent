@@ -6,7 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [13.2.0] - 2026-12-20
+## [14.0.0] - 2026-12-20
+
+A major release, renumbered from the untagged 13.2.0: it removes checks a host config
+may still name (the `linux-mcp-server` checks and the retired service references),
+and the Backups/Monitoring status readers replace the old-path ones.
 
 ### Added
 
