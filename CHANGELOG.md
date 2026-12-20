@@ -6,7 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [13.2.0] - 2026-12-20
+## [14.0.0] - 2026-12-20
+
+A major release, renumbered from the untagged 13.2.0: it removes checks a host config
+may still name (the `linux-mcp-server` checks, which nothing replaces, and the retired
+service references),
+and the Backups/Monitoring status readers replace the old-path ones.
 
 ### Added
 
@@ -27,7 +32,8 @@ All notable changes to this project are documented here. The format follows
 
 - The `linux-mcp-server` checks: the NRPE command `check_linux_mcp_server`,
   the `Linux MCP Server` service definition, and its config-sources mapping.
-  The server was decommissioned on gloval; it was never used.
+  The server was decommissioned on gloval; it was never used. Nothing
+  replaces them: drop `check_linux_mcp_server` from any host config.
 - The reference copies of the CVE baseline and the registry image list no longer carry the retired transcriptor service, so they match what production runs.
 
 ### Fixed
